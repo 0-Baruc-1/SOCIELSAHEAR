@@ -1,0 +1,15 @@
+# Backend (Python)
+backend/.venv/
+**/__pycache__/
+*.pyc
+
+# Frontend (Node)
+frontend/node_modules/
+frontend/dist/
+
+# Data
+data/*
+!data/.gitkeep
+
+# OS / editor
+.DS_Store

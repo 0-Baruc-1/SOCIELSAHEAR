@@ -1,0 +1,17 @@
+{
+    "workbench.colorCustomizations": {
+        "activityBar.background": "#083518",
+        "titleBar.activeBackground": "#0C4A22",
+        "titleBar.activeForeground": "#F0FDF5",
+        "titleBar.inactiveBackground": "#083518",
+        "titleBar.inactiveForeground": "#F0FDF5",
+        "statusBar.background": "#083518",
+        "statusBar.foreground": "#F0FDF5",
+        "statusBar.debuggingBackground": "#083518",
+        "statusBar.debuggingForeground": "#F0FDF5",
+        "statusBar.noFolderBackground": "#083518",
+        "statusBar.noFolderForeground": "#F0FDF5"
+    },
+    "windowColors.baseColor": "#1db954",
+    "workbench.colorTheme": "Shades of Purple (Super Dark)"
+}
