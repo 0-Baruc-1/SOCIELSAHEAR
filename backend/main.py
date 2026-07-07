@@ -1,4 +1,8 @@
+import json
+import os
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 # The audio pipeline package lives at the repo root, one level above this file.
@@ -6,23 +10,34 @@ from pathlib import Path
 # instead of duplicating it.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from fastapi import FastAPI
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, model_validator
+from starlette.background import BackgroundTask
 
 from audio.audiogram_compensation import (
     AUDIOMETRIC_FREQUENCIES,
     Audiogram,
     Ear,
     HearingProfile,
+    audiogram_from_dict,
     derive_hearing_profile,
 )
+from audio.keyword_spotting import (
+    Transcript,
+    spot_keywords_in_transcript,
+    transcribe,
+)
+from audio.voice_enhancement import enhance_audio
 
 app = FastAPI(title="SOCIELSA Hear API")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    # Allow the Vite dev server on any localhost port (Vite picks 5173, 5174, ...
+    # depending on what is free), so the frontend works regardless of its port.
+    allow_origin_regex=r"http://(localhost|127\.0\.0\.1):\d+",
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -33,10 +48,70 @@ MIN_THRESHOLD_DB = -10.0
 MAX_THRESHOLD_DB = 120.0
 
 
+# --- Temp-file and audiogram helpers --------------------------------------
+
+
+def _save_upload(upload: UploadFile) -> Path:
+    """Persist an uploaded file to a temp path, preserving its extension.
+
+    The extension matters: load_waveform routes .m4a/AAC through ffmpeg and
+    everything else through libsndfile.
+    """
+    suffix = Path(upload.filename or "").suffix or ".bin"
+    fd, tmp_path = tempfile.mkstemp(suffix=suffix)
+    with os.fdopen(fd, "wb") as handle:
+        shutil.copyfileobj(upload.file, handle)
+    return Path(tmp_path)
+
+
+def _temp_path(suffix: str) -> Path:
+    """Create (and immediately close) an empty temp file, returning its path."""
+    fd, tmp_path = tempfile.mkstemp(suffix=suffix)
+    os.close(fd)
+    return Path(tmp_path)
+
+
+def _resolve_band_gains(
+    band_gains_json: str | None, audiogram_json: str | None, ear: str
+) -> dict[int, float] | None:
+    """Resolve the Layer-1 band-gain vector from the optional request fields.
+
+    Accepts either a ready band-gain dict ({"250": 0, ...}) or a full audiogram
+    (parallel-array JSON) from which the profile is derived. Returns None for
+    generic enhancement.
+    """
+    if band_gains_json:
+        try:
+            raw = json.loads(band_gains_json)
+            return {int(k): float(v) for k, v in raw.items()}
+        except (ValueError, TypeError, AttributeError) as exc:
+            raise HTTPException(422, f"Invalid band_gains: {exc}")
+    if audiogram_json:
+        try:
+            audiogram = audiogram_from_dict(json.loads(audiogram_json))
+        except (ValueError, TypeError, KeyError) as exc:
+            raise HTTPException(422, f"Invalid audiogram: {exc}")
+        selected_ear = Ear.LEFT if ear.lower() == "left" else Ear.RIGHT
+        return derive_hearing_profile(audiogram, selected_ear).gains()
+    return None
+
+
+def _parse_keywords(raw: str) -> list[str]:
+    """Parse keywords from a JSON array string or a comma-separated string."""
+    raw = raw.strip()
+    if raw.startswith("["):
+        try:
+            parsed = json.loads(raw)
+            return [str(k).strip() for k in parsed if str(k).strip()]
+        except ValueError as exc:
+            raise HTTPException(422, f"Invalid keywords JSON: {exc}")
+    return [part.strip() for part in raw.split(",") if part.strip()]
+
+
 # --- Request / response schemas -------------------------------------------
 #
-# The request mirrors the on-disk synthetic audiogram format (parallel arrays),
-# so the JSON files in data/ can be POSTed as-is.
+# The audiogram request mirrors the on-disk synthetic audiogram format (parallel
+# arrays), so the JSON files in data/ can be POSTed as-is.
 
 
 class AudiogramRequest(BaseModel):
@@ -111,6 +186,41 @@ class HearingProfileResponse(BaseModel):
     left: EarProfileResponse
 
 
+class SegmentResponse(BaseModel):
+    start: float
+    end: float
+    text: str
+
+
+class TranscriptResponse(BaseModel):
+    language: str
+    text: str
+    segments: list[SegmentResponse]
+
+    @classmethod
+    def from_transcript(cls, transcript: Transcript) -> "TranscriptResponse":
+        return cls(
+            language=transcript.language,
+            text=transcript.text,
+            segments=[
+                SegmentResponse(start=s.start, end=s.end, text=s.text) for s in transcript.segments
+            ],
+        )
+
+
+class DetectionResponse(BaseModel):
+    keyword: str
+    matched_text: str
+    start: float
+    end: float
+    confidence: float | None = None
+
+
+class KeywordsResponse(BaseModel):
+    transcript: TranscriptResponse
+    detections: list[DetectionResponse]
+
+
 # --- Endpoints -------------------------------------------------------------
 
 
@@ -121,11 +231,10 @@ def health():
 
 @app.post("/audiogram", response_model=HearingProfileResponse)
 def audiogram(request: AudiogramRequest) -> HearingProfileResponse:
-    """Derive a per-band hearing profile (gain + severity) for both ears.
+    """Layer 1: derive a per-band hearing profile (gain + severity) for both ears.
 
-    Layer 1 of the pipeline: deterministic, audiogram-based compensation. The
-    endpoint only orchestrates and serializes; the prescription logic lives in
-    audio/audiogram_compensation.py.
+    Deterministic, audiogram-based compensation. The endpoint only orchestrates
+    and serializes; the prescription logic lives in audio/audiogram_compensation.py.
     """
     audiogram = request.to_audiogram()
     return HearingProfileResponse(
@@ -133,3 +242,106 @@ def audiogram(request: AudiogramRequest) -> HearingProfileResponse:
         right=EarProfileResponse.from_profile(derive_hearing_profile(audiogram, Ear.RIGHT)),
         left=EarProfileResponse.from_profile(derive_hearing_profile(audiogram, Ear.LEFT)),
     )
+
+
+@app.post("/enhance")
+def enhance(
+    file: UploadFile = File(...),
+    band_gains: str | None = Form(None),
+    audiogram: str | None = Form(None),
+    ear: str = Form("right"),
+) -> FileResponse:
+    """Layer 2: return the enhanced audio as a downloadable WAV.
+
+    If band_gains (or an audiogram to derive them from) is provided, applies the
+    Layer-1 audiogram compensation after denoising; otherwise generic enhancement.
+    """
+    input_path = _save_upload(file)
+    output_path = _temp_path(".wav")
+    try:
+        gains = _resolve_band_gains(band_gains, audiogram, ear)
+        enhance_audio(input_path, output_path, band_gains=gains)
+    except HTTPException:
+        output_path.unlink(missing_ok=True)
+        raise
+    except Exception as exc:
+        output_path.unlink(missing_ok=True)
+        raise HTTPException(500, f"Enhancement failed: {exc}")
+    finally:
+        input_path.unlink(missing_ok=True)
+
+    # The output is streamed after this function returns, so delete it in a
+    # background task once the response has been sent.
+    return FileResponse(
+        output_path,
+        media_type="audio/wav",
+        filename="enhanced.wav",
+        background=BackgroundTask(lambda: output_path.unlink(missing_ok=True)),
+    )
+
+
+def _prepare_audio_path(input_path: Path, enhance_first: bool, temp_paths: list[Path]) -> Path:
+    """Optionally run Layer 2 first; return the path to transcribe."""
+    if not enhance_first:
+        return input_path
+    enhanced = _temp_path(".wav")
+    temp_paths.append(enhanced)
+    enhance_audio(input_path, enhanced)
+    return enhanced
+
+
+@app.post("/transcribe", response_model=TranscriptResponse)
+def transcribe_endpoint(
+    file: UploadFile = File(...),
+    enhance_first: bool = Form(False),
+) -> TranscriptResponse:
+    """Layer 3: transcribe audio, returning per-segment timestamps.
+
+    If enhance_first is true, the audio is passed through Layer 2 (denoising)
+    before transcription (the enhance -> transcribe chaining).
+    """
+    input_path = _save_upload(file)
+    temp_paths = [input_path]
+    try:
+        audio_path = _prepare_audio_path(input_path, enhance_first, temp_paths)
+        transcript = transcribe(audio_path)
+        return TranscriptResponse.from_transcript(transcript)
+    except Exception as exc:
+        raise HTTPException(500, f"Transcription failed: {exc}")
+    finally:
+        for path in temp_paths:
+            path.unlink(missing_ok=True)
+
+
+@app.post("/keywords", response_model=KeywordsResponse)
+def keywords_endpoint(
+    file: UploadFile = File(...),
+    keywords: str = Form(..., description="JSON array or comma-separated keywords."),
+    enhance_first: bool = Form(False),
+) -> KeywordsResponse:
+    """Layer 3: spot text-defined keywords and return detections + transcript."""
+    keyword_list = _parse_keywords(keywords)
+    input_path = _save_upload(file)
+    temp_paths = [input_path]
+    try:
+        audio_path = _prepare_audio_path(input_path, enhance_first, temp_paths)
+        transcript = transcribe(audio_path)
+        detections = spot_keywords_in_transcript(transcript, keyword_list)
+        return KeywordsResponse(
+            transcript=TranscriptResponse.from_transcript(transcript),
+            detections=[
+                DetectionResponse(
+                    keyword=d.keyword,
+                    matched_text=d.matched_text,
+                    start=d.start,
+                    end=d.end,
+                    confidence=d.confidence,
+                )
+                for d in detections
+            ],
+        )
+    except Exception as exc:
+        raise HTTPException(500, f"Keyword spotting failed: {exc}")
+    finally:
+        for path in temp_paths:
+            path.unlink(missing_ok=True)

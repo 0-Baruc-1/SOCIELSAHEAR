@@ -1,2 +1,46 @@
-fastapi
-uvicorn[standard]
+# ===========================================================================
+# SOCIELSA Hear backend — full environment (web API + audio pipeline).
+#
+# Install in THREE steps (order matters). torch MUST come from the nightly
+# cu128 index: on NVIDIA Blackwell GPUs (RTX 50xx, compute capability sm_120)
+# the standard PyPI torch raises a "sm_120 not supported" CUDA error.
+#
+#   # 1) PyTorch + torchaudio, NIGHTLY cu128 index (NOT standard PyPI torch):
+#   pip install --pre torch torchaudio --index-url https://download.pytorch.org/whl/nightly/cu128
+#
+#   # 2) The rest of the dependencies from PyPI:
+#   pip install -r requirements.txt
+#
+#   # 3) denoiser + whisper WITHOUT deps. whisper's `triton` dependency is
+#   #    Linux-only (fails on Windows) and both would otherwise pull a
+#   #    non-nightly torch over the one from step 1:
+#   pip install --no-deps denoiser==0.1.5 openai-whisper==20250625
+#
+# Versions installed by steps 1 and 3 (for reference / reproducibility):
+#   torch==2.12.0.dev20260408+cu128
+#   torchaudio==2.11.0.dev20260407+cu128
+#   denoiser==0.1.5
+#   openai-whisper==20250625
+#
+# Also required: an `ffmpeg` binary on PATH, to decode .m4a/AAC uploads
+# (the default format of the Windows Sound Recorder).
+# ===========================================================================
+
+# --- Web API ---
+fastapi==0.136.1
+uvicorn[standard]==0.47.0
+python-multipart==0.0.29
+pydantic==2.13.4
+
+# --- Audio pipeline (Layers 1-3) ---
+numpy==2.4.4            # pinned <2.5 for numba compatibility
+soundfile==0.14.0       # WAV I/O (Layers 2-3)
+julius==0.2.8           # resampling helper used internally by denoiser (Layer 2)
+numba==0.66.0           # word-timestamp DTW alignment in whisper (Layer 3)
+tiktoken==0.13.0        # whisper tokenizer (Layer 3)
+more-itertools==11.1.0  # whisper utility dependency (Layer 3)
+regex==2026.6.28        # tokenizer regex used by whisper/tiktoken
+tqdm==4.67.3            # whisper progress bars
+
+# --- Test client (backend/test_endpoints.py) ---
+requests==2.34.2
