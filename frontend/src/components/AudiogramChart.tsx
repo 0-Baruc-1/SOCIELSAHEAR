@@ -1,40 +1,57 @@
-// Simple SVG chart for one ear: hearing threshold and derived gain per frequency.
-// No chart library — just plain SVG, kept readable for a demo.
+// Clinical-style audiogram for one ear. Plain SVG, no chart library.
 //
-// The y-axis is dB, drawn in audiogram convention (0 dB at the top, worse hearing
-// lower down). Threshold shows the loss; gain shows the Layer-1 compensation.
+// Conventions an audiologist expects:
+//   - X: frequency in Hz, octave (log) spacing, low pitch -> high pitch.
+//   - Y: hearing level in dB HL, 0 at the TOP, worse hearing lower down.
+//   - Faint severity zones (normal -> profound) shaded behind the curves.
+//   - Threshold curve (the loss) + derived gain curve, clearly differentiated.
+//   - Threshold markers colored by per-band severity, explained in the legend.
 
 import type { EarProfile } from '../types'
 
-const WIDTH = 340
-const HEIGHT = 240
-const PAD_LEFT = 40
-const PAD_RIGHT = 16
-const PAD_TOP = 20
-const PAD_BOTTOM = 40
+export interface SeverityLevel {
+  key: string
+  label: string
+  color: string
+  min: number
+  max: number
+}
+
+// Semantic good -> bad ramp, kept distinct from the aqua/coral series colors.
+export const SEVERITY_LEVELS: SeverityLevel[] = [
+  { key: 'normal', label: 'Normal', color: '#4ade80', min: -10, max: 25 },
+  { key: 'mild', label: 'Mild', color: '#a3e635', min: 25, max: 40 },
+  { key: 'moderate', label: 'Moderate', color: '#fbbf24', min: 40, max: 70 },
+  { key: 'severe', label: 'Severe', color: '#fb923c', min: 70, max: 90 },
+  { key: 'profound', label: 'Profound', color: '#f87171', min: 90, max: 120 },
+]
+
+const SEVERITY_COLOR: Record<string, string> = Object.fromEntries(
+  SEVERITY_LEVELS.map((s) => [s.key, s.color]),
+)
+
+const THRESHOLD_COLOR = '#3fd0c9' // aqua
+const GAIN_COLOR = '#ff7a66' // coral
+
+const W = 400
+const H = 300
+const L = 54
+const R = 20
+const T = 20
+const B = 54
+const PLOT_W = W - L - R
+const PLOT_H = H - T - B
 const DB_MIN = -10
 const DB_MAX = 120
 
-const PLOT_W = WIDTH - PAD_LEFT - PAD_RIGHT
-const PLOT_H = HEIGHT - PAD_TOP - PAD_BOTTOM
-
-// Severity → color for the threshold markers.
-const SEVERITY_COLOR: Record<string, string> = {
-  normal: '#22c55e',
-  mild: '#84cc16',
-  moderate: '#f59e0b',
-  severe: '#ef4444',
-  profound: '#b91c1c',
-}
-
 function xFor(index: number, count: number): number {
-  if (count === 1) return PAD_LEFT + PLOT_W / 2
-  return PAD_LEFT + (index / (count - 1)) * PLOT_W
+  if (count === 1) return L + PLOT_W / 2
+  return L + (index / (count - 1)) * PLOT_W
 }
 
 function yFor(db: number): number {
   const clamped = Math.min(Math.max(db, DB_MIN), DB_MAX)
-  return PAD_TOP + ((clamped - DB_MIN) / (DB_MAX - DB_MIN)) * PLOT_H
+  return T + ((clamped - DB_MIN) / (DB_MAX - DB_MIN)) * PLOT_H
 }
 
 interface Props {
@@ -45,83 +62,140 @@ export function AudiogramChart({ profile }: Props) {
   const bands = profile.bands
   const count = bands.length
 
-  const thresholdPoints = bands.map((b, i) => `${xFor(i, count)},${yFor(b.threshold_db)}`).join(' ')
-  const gainPoints = bands.map((b, i) => `${xFor(i, count)},${yFor(b.gain_db)}`).join(' ')
+  const thresholdPath = bands.map((b, i) => `${xFor(i, count)},${yFor(b.threshold_db)}`).join(' ')
+  const gainPath = bands.map((b, i) => `${xFor(i, count)},${yFor(b.gain_db)}`).join(' ')
 
-  const dbGrid = [0, 20, 40, 60, 80, 100, 120]
+  const majorDb = [0, 20, 40, 60, 80, 100, 120]
+  const minorDb = [10, 30, 50, 70, 90, 110]
 
   return (
     <div className="chart">
       <h4 className="chart-title">{profile.ear === 'right' ? 'Right ear' : 'Left ear'}</h4>
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={`${profile.ear} ear audiogram`}>
-        {/* Horizontal dB grid + labels */}
-        {dbGrid.map((db) => (
-          <g key={db}>
-            <line
-              x1={PAD_LEFT}
-              x2={WIDTH - PAD_RIGHT}
-              y1={yFor(db)}
-              y2={yFor(db)}
-              className="grid-line"
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${profile.ear} ear audiogram`}>
+        {/* Severity zones (very faint) */}
+        {SEVERITY_LEVELS.map((s) => {
+          const y1 = yFor(s.min)
+          const y2 = yFor(s.max)
+          return (
+            <rect
+              key={s.key}
+              x={L}
+              y={y1}
+              width={PLOT_W}
+              height={y2 - y1}
+              fill={s.color}
+              opacity={0.05}
             />
-            <text x={PAD_LEFT - 6} y={yFor(db) + 3} className="axis-label" textAnchor="end">
+          )
+        })}
+
+        {/* Minor + major horizontal grid, with dB labels */}
+        {minorDb.map((db) => (
+          <line key={`m${db}`} className="grid-minor" x1={L} x2={W - R} y1={yFor(db)} y2={yFor(db)} />
+        ))}
+        {majorDb.map((db) => (
+          <g key={`M${db}`}>
+            <line className="grid-major" x1={L} x2={W - R} y1={yFor(db)} y2={yFor(db)} />
+            <text className="axis-label" x={L - 8} y={yFor(db) + 3} textAnchor="end">
               {db}
             </text>
           </g>
         ))}
 
-        {/* Frequency labels */}
+        {/* Vertical grid + frequency labels */}
         {bands.map((b, i) => (
-          <text
-            key={b.frequency_hz}
-            x={xFor(i, count)}
-            y={HEIGHT - PAD_BOTTOM + 16}
-            className="axis-label"
-            textAnchor="middle"
-          >
-            {b.frequency_hz >= 1000 ? `${b.frequency_hz / 1000}k` : b.frequency_hz}
-          </text>
+          <g key={b.frequency_hz}>
+            <line className="grid-major" x1={xFor(i, count)} x2={xFor(i, count)} y1={T} y2={T + PLOT_H} />
+            <text className="axis-label" x={xFor(i, count)} y={H - B + 18} textAnchor="middle">
+              {b.frequency_hz >= 1000 ? `${b.frequency_hz / 1000}k` : b.frequency_hz}
+            </text>
+          </g>
         ))}
-        <text
-          x={PAD_LEFT + PLOT_W / 2}
-          y={HEIGHT - 4}
-          className="axis-caption"
-          textAnchor="middle"
-        >
+
+        {/* Axis titles */}
+        <text className="axis-title" x={L + PLOT_W / 2} y={H - 8} textAnchor="middle">
           Frequency (Hz)
         </text>
+        <text
+          className="axis-title"
+          x={16}
+          y={T + PLOT_H / 2}
+          textAnchor="middle"
+          transform={`rotate(-90 16 ${T + PLOT_H / 2})`}
+        >
+          Hearing level (dB HL)
+        </text>
 
-        {/* Gain line (derived compensation) */}
-        <polyline points={gainPoints} className="line-gain" fill="none" />
+        {/* Gain curve (dashed coral) with square markers */}
+        <polyline className="line-gain" points={gainPath} fill="none" />
         {bands.map((b, i) => (
-          <circle key={`g${b.frequency_hz}`} cx={xFor(i, count)} cy={yFor(b.gain_db)} r={3} className="dot-gain" />
+          <rect
+            key={`g${b.frequency_hz}`}
+            x={xFor(i, count) - 3}
+            y={yFor(b.gain_db) - 3}
+            width={6}
+            height={6}
+            fill={GAIN_COLOR}
+          />
         ))}
 
-        {/* Threshold line (hearing loss), markers colored by severity */}
-        <polyline points={thresholdPoints} className="line-threshold" fill="none" />
+        {/* Threshold curve (solid aqua) with severity-colored circle markers */}
+        <polyline className="line-threshold" points={thresholdPath} fill="none" />
         {bands.map((b, i) => (
           <circle
             key={`t${b.frequency_hz}`}
             cx={xFor(i, count)}
             cy={yFor(b.threshold_db)}
-            r={4}
-            fill={SEVERITY_COLOR[b.severity] ?? '#666'}
-            stroke="#fff"
-            strokeWidth={1}
+            r={4.5}
+            fill={SEVERITY_COLOR[b.severity] ?? '#888'}
+            stroke="#12222d"
+            strokeWidth={1.5}
           >
             <title>
-              {b.frequency_hz} Hz — threshold {b.threshold_db} dB ({b.severity}), gain {b.gain_db} dB
+              {b.frequency_hz} Hz — {b.threshold_db} dB HL ({b.severity}); gain {b.gain_db} dB
             </title>
           </circle>
         ))}
       </svg>
-      <div className="legend">
+    </div>
+  )
+}
+
+/** Shared legend rendered once below both ear charts. */
+export function ChartLegend() {
+  return (
+    <div className="chart-legend">
+      <div className="legend-series">
         <span className="legend-item">
-          <span className="swatch swatch-threshold" /> Threshold (dB HL)
+          <svg width="26" height="10" aria-hidden="true">
+            <line x1="1" y1="5" x2="25" y2="5" stroke={THRESHOLD_COLOR} strokeWidth="2.5" />
+            <circle cx="13" cy="5" r="3.5" fill={THRESHOLD_COLOR} />
+          </svg>
+          Threshold
         </span>
         <span className="legend-item">
-          <span className="swatch swatch-gain" /> Derived gain (dB)
+          <svg width="26" height="10" aria-hidden="true">
+            <line
+              x1="1"
+              y1="5"
+              x2="25"
+              y2="5"
+              stroke={GAIN_COLOR}
+              strokeWidth="2.5"
+              strokeDasharray="5 3"
+            />
+          </svg>
+          Derived gain
         </span>
+      </div>
+      <div className="legend-sep" />
+      <div className="legend-severity">
+        {SEVERITY_LEVELS.map((s) => (
+          <span key={s.key} className="legend-item">
+            <span className="sev-dot" style={{ background: s.color }} />
+            {s.label}
+          </span>
+        ))}
       </div>
     </div>
   )

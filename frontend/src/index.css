@@ -1,47 +1,95 @@
+/* ===========================================================================
+   SOCIELSA Hear — design tokens (single source of truth).
+   Committed dark "clinical console" theme: ink ground, petrol structure,
+   aqua interactive accent, coral emphasis. No hardcoded colors outside here.
+   =========================================================================== */
+
 :root {
-  --text: #4b5563;
-  --text-h: #0b1220;
-  --bg: #f5f6f8;
-  --card-bg: #ffffff;
-  --border: #e3e6 eb;
-  --border: #e3e6eb;
-  --code-bg: #f1f2f5;
-  --accent: #2563eb;
-  --accent-bg: rgba(37, 99, 235, 0.1);
-  --accent-border: rgba(37, 99, 235, 0.4);
-  --danger: #dc2626;
-  --danger-bg: rgba(220, 38, 38, 0.08);
-  --ok: #16a34a;
-  --mark-bg: #fde68a;
-  --shadow: rgba(15, 23, 42, 0.06) 0 4px 14px;
+  color-scheme: dark;
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
+  /* --- Palette --- */
+  --ink-900: #0a141c; /* deepest wells */
+  --ink-850: #0e1b24; /* page ground */
+  --ink-800: #12222d; /* card surface */
+  --ink-750: #162a36; /* inputs / inset surfaces */
+  --ink-700: #1d3743; /* hover / raised */
 
-  font: 16px/1.5 var(--sans);
-  color-scheme: light dark;
+  --petrol: #0e5a6b; /* structural accent */
+  --petrol-700: #0b4553;
+
+  --aqua: #3fd0c9; /* primary interactive accent */
+  --aqua-600: #33b1ab;
+
+  --coral: #ff7a66; /* strong emphasis accent */
+  --coral-600: #ef6551;
+
+  /* Neutrals biased toward teal, not pure grey */
+  --text: #dceaec;
+  --text-strong: #f3fafb;
+  --muted: #8ba3ac;
+  --faint: #5f7883;
+
+  /* Semantic status (separate from the accent hue) */
+  --ok: #5fe3b0;
+  --ok-bg: rgba(95, 227, 176, 0.12);
+  --danger: #ff6b6b;
+  --danger-bg: rgba(255, 107, 107, 0.12);
+
+  /* Derived surfaces & lines */
+  --border: rgba(63, 208, 201, 0.14);
+  --border-strong: rgba(63, 208, 201, 0.3);
+  --glow: 0 0 0 3px rgba(63, 208, 201, 0.28);
+
+  /* Aliases kept so existing component CSS keeps resolving */
+  --bg: var(--ink-850);
+  --card-bg: var(--ink-800);
+  --accent: var(--aqua);
+  --accent-bg: rgba(63, 208, 201, 0.12);
+  --accent-border: rgba(63, 208, 201, 0.35);
+  --text-h: var(--text-strong);
+  --code-bg: rgba(63, 208, 201, 0.08);
+  --mark-bg: rgba(255, 122, 102, 0.92);
+
+  /* --- Spacing scale --- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  /* --- Radii --- */
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 18px;
+  --radius-pill: 999px;
+
+  /* --- Shadows --- */
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-2: 0 16px 40px -20px rgba(0, 0, 0, 0.7);
+  --shadow: var(--shadow-2);
+
+  /* --- Typography --- */
+  --font-body: 'Hanken Grotesk', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Bricolage Grotesque', var(--font-body);
+  --font-mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
+
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 15px;
+  --text-lg: 18px;
+  --text-xl: 22px;
+  --text-2xl: 28px;
+  --text-3xl: clamp(30px, 4.5vw, 40px);
+
+  font: 400 var(--text-base) / 1.55 var(--font-body);
   color: var(--text);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #0f1117;
-    --card-bg: #171922;
-    --border: #2a2d38;
-    --code-bg: #1f2129;
-    --accent: #60a5fa;
-    --accent-bg: rgba(96, 165, 250, 0.15);
-    --accent-border: rgba(96, 165, 250, 0.5);
-    --danger: #f87171;
-    --danger-bg: rgba(248, 113, 113, 0.12);
-    --ok: #4ade80;
-    --mark-bg: #a16207;
-    --shadow: rgba(0, 0, 0, 0.4) 0 4px 14px;
-  }
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 * {
@@ -50,46 +98,82 @@
 
 body {
   margin: 0;
+  min-height: 100svh;
+  color: var(--text);
+  background:
+    radial-gradient(1100px 560px at 50% -12%, rgba(14, 90, 107, 0.4), transparent 62%),
+    radial-gradient(900px 500px at 92% 8%, rgba(63, 208, 201, 0.08), transparent 60%),
+    var(--ink-850);
+  background-attachment: fixed;
 }
 
 #root {
   min-height: 100svh;
 }
 
+::selection {
+  background: rgba(63, 208, 201, 0.28);
+  color: var(--text-strong);
+}
+
 h1,
 h2,
 h3,
 h4 {
-  color: var(--text-h);
-  font-weight: 600;
   margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  color: var(--text-strong);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
 }
 
 p {
   margin: 0;
 }
 
+a {
+  color: var(--aqua);
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+
 code {
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   font-size: 0.85em;
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--code-bg);
-  color: var(--text-h);
+  color: var(--text-strong);
 }
 
 button {
   font: inherit;
   cursor: pointer;
 }
-
 button:disabled {
   cursor: not-allowed;
-  opacity: 0.55;
+  opacity: 0.5;
 }
 
 input,
 select {
   font: inherit;
-  color: var(--text-h);
+  color: var(--text-strong);
+}
+
+/* Visible keyboard focus everywhere */
+:focus-visible {
+  outline: none;
+  box-shadow: var(--glow);
+  border-radius: var(--radius-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
 }

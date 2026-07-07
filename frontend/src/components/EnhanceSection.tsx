@@ -6,7 +6,9 @@ import { useEffect, useState, type ChangeEvent } from 'react'
 import { postEnhance } from '../api/client'
 import type { AudiogramRequest } from '../types'
 import { ErrorBanner } from './ErrorBanner'
+import { FileInput } from './FileInput'
 import { Spinner } from './Spinner'
+import { Waveform } from './Waveform'
 
 interface Props {
   audiogram: AudiogramRequest | null
@@ -54,10 +56,10 @@ export function EnhanceSection({ audiogram }: Props) {
   return (
     <div className="section-body">
       <div className="controls">
-        <label className="field">
+        <div className="field">
           <span>Audio file (wav / m4a / mp3)</span>
-          <input type="file" accept="audio/*,.m4a,.wav,.mp3" onChange={handleFile} />
-        </label>
+          <FileInput accept="audio/*,.m4a,.wav,.mp3" onChange={handleFile} />
+        </div>
 
         <label className={`toggle ${audiogram ? '' : 'toggle-disabled'}`}>
           <input
@@ -80,21 +82,27 @@ export function EnhanceSection({ audiogram }: Props) {
       {error && <ErrorBanner message={error} />}
 
       <div className="players">
-        <div className="player">
-          <h4>Before (original)</h4>
+        <div className="player player-before">
+          <span className="player-tag">Before · original</span>
           {originalUrl ? (
-            <audio controls src={originalUrl} />
+            <>
+              <Waveform url={originalUrl} variant="before" />
+              <audio controls src={originalUrl} />
+            </>
           ) : (
             <p className="hint">Select an audio file to begin.</p>
           )}
         </div>
-        <div className="player">
-          <h4>After (enhanced{personalized && audiogram ? ', personalized' : ''})</h4>
+        <div className="player player-after">
+          <span className="player-tag player-tag-after">
+            After · enhanced{personalized && audiogram ? ' · personalized' : ''}
+          </span>
           {enhancedUrl ? (
             <>
+              <Waveform url={enhancedUrl} variant="after" />
               <audio controls src={enhancedUrl} />
               <a className="download" href={enhancedUrl} download="enhanced.wav">
-                Download
+                Download WAV
               </a>
             </>
           ) : (

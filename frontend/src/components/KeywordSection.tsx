@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { postKeywords } from '../api/client'
 import type { KeywordsResult } from '../types'
 import { ErrorBanner } from './ErrorBanner'
+import { FileInput } from './FileInput'
 import { Spinner } from './Spinner'
 import { formatTime, highlightParts, keywordTokenSet } from '../utils'
 
@@ -48,14 +49,13 @@ export function KeywordSection() {
   return (
     <div className="section-body">
       <div className="controls">
-        <label className="field">
+        <div className="field">
           <span>Audio file (wav / m4a / mp3)</span>
-          <input
-            type="file"
+          <FileInput
             accept="audio/*,.m4a,.wav,.mp3"
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
           />
-        </label>
+        </div>
 
         <label className="field">
           <span>Add a keyword</span>
@@ -128,13 +128,25 @@ export function KeywordSection() {
             ) : (
               <ul>
                 {result.detections.map((det, i) => (
-                  <li key={i}>
-                    <strong>{det.keyword}</strong> → “{det.matched_text}”
-                    <span className="detection-meta">
-                      {' '}
-                      @ {formatTime(det.start)}–{formatTime(det.end)}
-                      {det.confidence !== null ? ` · conf ${det.confidence.toFixed(2)}` : ''}
-                    </span>
+                  <li key={i} className="detection">
+                    <div className="detection-top">
+                      <span className="detection-keyword">{det.keyword}</span>
+                      <span className="detection-time">
+                        {formatTime(det.start)}–{formatTime(det.end)}
+                      </span>
+                    </div>
+                    <div className="detection-match">“{det.matched_text}”</div>
+                    {det.confidence !== null && (
+                      <div className="conf" title={`confidence ${Math.round(det.confidence * 100)}%`}>
+                        <span className="conf-track">
+                          <span
+                            className="conf-fill"
+                            style={{ width: `${Math.round(det.confidence * 100)}%` }}
+                          />
+                        </span>
+                        <span className="conf-val">{Math.round(det.confidence * 100)}%</span>
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>

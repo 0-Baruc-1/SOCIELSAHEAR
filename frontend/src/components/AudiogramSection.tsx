@@ -5,8 +5,9 @@ import { useState, type ChangeEvent } from 'react'
 import { postAudiogram } from '../api/client'
 import { AUDIOGRAM_PRESETS } from '../data/presets'
 import type { AudiogramRequest, HearingProfile } from '../types'
-import { AudiogramChart } from './AudiogramChart'
+import { AudiogramChart, ChartLegend } from './AudiogramChart'
 import { ErrorBanner } from './ErrorBanner'
+import { FileInput } from './FileInput'
 import { Spinner } from './Spinner'
 
 interface Props {
@@ -78,10 +79,10 @@ export function AudiogramSection({ onAudiogramChange }: Props) {
           </select>
         </label>
 
-        <label className="field">
+        <div className="field">
           <span>…or upload JSON</span>
-          <input type="file" accept="application/json,.json" onChange={handleUpload} />
-        </label>
+          <FileInput accept="application/json,.json" onChange={handleUpload} />
+        </div>
 
         <button className="primary" onClick={analyze} disabled={!audiogram || loading}>
           {loading ? <Spinner label="Analyzing…" /> : 'Analyze audiogram'}
@@ -98,9 +99,12 @@ export function AudiogramSection({ onAudiogramChange }: Props) {
       {error && <ErrorBanner message={error} />}
 
       {profile && (
-        <div className="charts">
-          <AudiogramChart profile={profile.right} />
-          <AudiogramChart profile={profile.left} />
+        <div className="chart-panel">
+          <div className="charts">
+            <AudiogramChart profile={profile.right} />
+            <AudiogramChart profile={profile.left} />
+          </div>
+          <ChartLegend />
         </div>
       )}
     </div>
