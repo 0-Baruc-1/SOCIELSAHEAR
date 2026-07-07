@@ -1,0 +1,7 @@
+{
+  "patient_id": "synthetic-normal",
+  "description": "Normal hearing across all bands (thresholds within normal limits).",
+  "frequencies_hz": [250, 500, 1000, 2000, 4000, 8000],
+  "right_ear_db": [10, 10, 5, 10, 15, 15],
+  "left_ear_db": [5, 10, 10, 10, 10, 20]
+}

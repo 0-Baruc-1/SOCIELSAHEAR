@@ -1,0 +1,22 @@
+# Layer 2 (voice enhancement) dependencies.
+#
+# NOTE: this file is documentation, not a plain `pip install -r` target, because
+# torch MUST come from the nightly cu128 index (see step 1). Installing in the
+# wrong order pulls a standard torch that fails on Blackwell GPUs (sm_120).
+#
+# ---------------------------------------------------------------------------
+# 1) PyTorch + torchaudio from the NIGHTLY cu128 index (required for RTX 50xx /
+#    Blackwell, compute capability sm_120). The standard build raises a
+#    "sm_120 not supported" CUDA error on these cards.
+#
+#      pip install --pre torch torchaudio --index-url https://download.pytorch.org/whl/nightly/cu128
+#
+# 2) The denoiser package WITHOUT deps (so it does not overwrite the nightly
+#    torch), plus its runtime helpers:
+#
+#      pip install --no-deps denoiser julius
+#      pip install soundfile
+#
+# denoiser  - facebookresearch/denoiser, provides the pre-trained dns48 model
+# julius    - resampling/DSP helper used internally by denoiser
+# soundfile - WAV I/O (portable on Windows without FFmpeg/torchcodec)

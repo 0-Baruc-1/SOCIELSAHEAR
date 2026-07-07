@@ -7,9 +7,10 @@ backend/.venv/
 frontend/node_modules/
 frontend/dist/
 
-# Data
-data/*
-!data/.gitkeep
+# Data: keep synthetic audiograms (JSON), ignore generated / large audio files
+data/*.wav
+data/*.flac
+data/*.mp3
 
 # OS / editor
 .DS_Store

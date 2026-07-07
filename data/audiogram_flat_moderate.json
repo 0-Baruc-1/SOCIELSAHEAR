@@ -1,0 +1,7 @@
+{
+  "patient_id": "synthetic-flat-moderate",
+  "description": "Flat moderate loss: roughly uniform ~50 dB HL thresholds across all bands.",
+  "frequencies_hz": [250, 500, 1000, 2000, 4000, 8000],
+  "right_ear_db": [50, 50, 55, 50, 55, 50],
+  "left_ear_db": [45, 50, 50, 55, 50, 55]
+}
