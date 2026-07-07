@@ -20,3 +20,27 @@
 # denoiser  - facebookresearch/denoiser, provides the pre-trained dns48 model
 # julius    - resampling/DSP helper used internally by denoiser
 # soundfile - WAV I/O (portable on Windows without FFmpeg/torchcodec)
+#
+# ---------------------------------------------------------------------------
+# 3) Layer 3 (keyword spotting + transcription): openai-whisper. Install it
+#    WITHOUT deps (again, to protect the nightly torch) plus its pure deps.
+#    numba is a HARD dependency of whisper (word-timestamp DTW); pin numpy so it
+#    is not downgraded under the nightly torch:
+#
+#      pip install --no-deps openai-whisper
+#      pip install -c constraints.txt numba tiktoken more-itertools
+#
+#    where constraints.txt contains the installed numpy version, e.g.:
+#      numpy==2.4.4
+#
+# whisper        - OpenAI Whisper ASR (PyTorch); model "small" works in Spanish
+# numba          - JIT used by whisper for word-level timestamp alignment
+# tiktoken       - whisper tokenizer
+# more-itertools - whisper utility dependency
+#
+# Note: on Windows, whisper prints a harmless "Failed to launch Triton kernels"
+# warning and falls back to a slower DTW for word timestamps (Triton is Linux
+# only). Transcription still runs on the GPU; only the alignment step falls back.
+#
+# .m4a / AAC input (e.g. Windows Sound Recorder) is decoded via ffmpeg; make sure
+# an ffmpeg binary is on PATH (or `pip install imageio-ffmpeg` for a bundled one).
