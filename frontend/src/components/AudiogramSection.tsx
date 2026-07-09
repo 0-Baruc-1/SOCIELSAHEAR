@@ -8,6 +8,7 @@ import type { AudiogramRequest, HearingProfile } from '../types'
 import { AudiogramChart, ChartLegend } from './AudiogramChart'
 import { ErrorBanner } from './ErrorBanner'
 import { FileInput } from './FileInput'
+import { PhotoAudiogramInput } from './PhotoAudiogramInput'
 import { Spinner } from './Spinner'
 
 interface Props {
@@ -21,6 +22,7 @@ export function AudiogramSection({ onAudiogramChange }: Props) {
   const [profile, setProfile] = useState<HearingProfile | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [showPhoto, setShowPhoto] = useState(false)
 
   function selectAudiogram(next: AudiogramRequest | null, label: string) {
     setAudiogram(next)
@@ -51,17 +53,26 @@ export function AudiogramSection({ onAudiogramChange }: Props) {
     }
   }
 
-  async function analyze() {
-    if (!audiogram) return
+  async function analyze(target?: AudiogramRequest) {
+    const source = target ?? audiogram
+    if (!source) return
     setLoading(true)
     setError(null)
     try {
-      setProfile(await postAudiogram(audiogram))
+      setProfile(await postAudiogram(source))
     } catch (err) {
       setError((err as Error).message)
     } finally {
       setLoading(false)
     }
+  }
+
+  // Photo path: set the digitized audiogram as the loaded source and show its
+  // profile immediately, reusing the exact same downstream flow as preset/JSON.
+  function handlePhotoReady(request: AudiogramRequest) {
+    selectAudiogram(request, 'Digitized from photo')
+    setShowPhoto(false)
+    void analyze(request)
   }
 
   return (
@@ -84,10 +95,20 @@ export function AudiogramSection({ onAudiogramChange }: Props) {
           <FileInput accept="application/json,.json" onChange={handleUpload} />
         </div>
 
-        <button className="primary" onClick={analyze} disabled={!audiogram || loading}>
+        <button className="primary" onClick={() => analyze()} disabled={!audiogram || loading}>
           {loading ? <Spinner label="Analyzing…" /> : 'Analyze audiogram'}
         </button>
+
+        <button
+          className="ghost"
+          onClick={() => setShowPhoto((v) => !v)}
+          aria-expanded={showPhoto}
+        >
+          {showPhoto ? 'Hide photo import' : 'Digitize from photo'}
+        </button>
       </div>
+
+      {showPhoto && <PhotoAudiogramInput onAudiogramReady={handlePhotoReady} />}
 
       {sourceLabel && (
         <p className="hint">

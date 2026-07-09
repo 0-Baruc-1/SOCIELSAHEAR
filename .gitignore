@@ -12,5 +12,14 @@ data/*.wav
 data/*.flac
 data/*.mp3
 
+# Eval: generated audio, dataset manifest and results (keep folder structure)
+eval/data/**/*.wav
+eval/data/**/*.m4a
+eval/data/manifest.json
+eval/results/
+
+# Personalization: fine-tuned model checkpoints (large binaries)
+models/
+
 # OS / editor
 .DS_Store
