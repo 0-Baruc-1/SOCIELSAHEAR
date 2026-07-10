@@ -1,0 +1,41 @@
+# SOCIELSA Hear — CPU-only stack for the jury. `docker compose up --build` and
+# open http://localhost:8080. No GPU or special configuration required.
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: socielsa-hear-backend
+    ports:
+      - "8000:8000"
+    environment:
+      # Optional — clinical report (POST /report). Without a key, /report returns
+      # a clear 503 and the rest of the app works normally.
+      FIREWORKS_API_KEY: ${FIREWORKS_API_KEY:-}
+      # Gemma by default; override if that model is not deployed on your account.
+      FIREWORKS_MODEL: ${FIREWORKS_MODEL:-accounts/fireworks/models/gemma-4-26b-a4b-it}
+    volumes:
+      # Persist Whisper + denoiser weights across restarts (first run downloads them).
+      - model_cache:/root/.cache
+      # Optional: mount a fine-tuned personalized checkpoint (not baked into the image).
+      # Create ./models/personalized_dns48.th first, then uncomment:
+      # - ./models:/app/models:ro
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # Backend URL the browser calls. Default matches the backend port above.
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
+    image: socielsa-hear-frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  model_cache:

@@ -1,0 +1,5 @@
+# Build context for the FRONTEND image (context = ./frontend).
+node_modules
+dist
+.env
+.env.*

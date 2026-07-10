@@ -1,0 +1,28 @@
+# Build context for the BACKEND image (context = repo root).
+# Keep it small: only backend/, audio/, eval/ (code), and data/ (audiogram JSONs).
+
+**/.venv
+**/__pycache__
+**/*.pyc
+.git
+.gitignore
+
+# The frontend has its own image / build context.
+frontend
+
+# Never bake secrets or large / generated artifacts into the image.
+.env
+.env.*
+models/
+notebooks/
+eval/data/
+eval/results/
+data/*.wav
+data/*.flac
+data/*.mp3
+data/*.m4a
+
+# Misc
+.vscode
+.DS_Store
+*.md

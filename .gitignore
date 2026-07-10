@@ -12,11 +12,11 @@ data/*.wav
 data/*.flac
 data/*.mp3
 
-# Eval: generated audio, dataset manifest and results (keep folder structure)
+# Eval: generated audio + dataset manifest (metrics under eval/results/ ARE kept
+# — they are the pitch artifacts referenced by the README).
 eval/data/**/*.wav
 eval/data/**/*.m4a
 eval/data/manifest.json
-eval/results/
 
 # Personalization: fine-tuned model checkpoints (large binaries)
 models/
