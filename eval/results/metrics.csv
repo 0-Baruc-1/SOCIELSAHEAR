@@ -1,0 +1,4 @@
+condition,status,STOI,PESQ
+noisy_baseline,ok,0.9025,2.1481
+enhanced_generic,ok,0.9531,2.8831
+enhanced_personalized,ok,0.9531,2.8831

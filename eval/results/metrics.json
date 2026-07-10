@@ -1,0 +1,33 @@
+{
+  "metrics": [
+    "STOI",
+    "PESQ"
+  ],
+  "conditions": {
+    "noisy_baseline": {
+      "label": "Noisy baseline (raw)",
+      "status": "ok",
+      "means": {
+        "STOI": 0.9024711765778807,
+        "PESQ": 2.1481489062309267
+      }
+    },
+    "enhanced_generic": {
+      "label": "Generic enhancement (dns48)",
+      "status": "ok",
+      "means": {
+        "STOI": 0.9531154510493259,
+        "PESQ": 2.883129081726074
+      }
+    },
+    "enhanced_personalized": {
+      "label": "Personalized (MI300X fine-tune)",
+      "status": "ok",
+      "means": {
+        "STOI": 0.9531154510493259,
+        "PESQ": 2.883129081726074
+      }
+    }
+  },
+  "num_samples": 50
+}
