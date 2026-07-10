@@ -5,6 +5,7 @@ import type {
   AudiogramRequest,
   HearingProfile,
   KeywordsResult,
+  ReportResult,
   Transcript,
 } from '../types'
 
@@ -86,6 +87,21 @@ export async function postKeywords(
   form.append('keywords', JSON.stringify(keywords))
   form.append('enhance_first', String(enhanceFirst))
   const response = await fetch(`${BASE_URL}/keywords`, { method: 'POST', body: form })
+  if (!response.ok) throw await toError(response)
+  return response.json()
+}
+
+/** Generate a Spanish clinical report draft from the hearing profile. */
+export async function postReport(profile: HearingProfile): Promise<ReportResult> {
+  const response = await fetch(`${BASE_URL}/report`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      patient_id: profile.patient_id,
+      right: profile.right,
+      left: profile.left,
+    }),
+  })
   if (!response.ok) throw await toError(response)
   return response.json()
 }

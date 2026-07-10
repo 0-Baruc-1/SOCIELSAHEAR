@@ -21,5 +21,8 @@ eval/results/
 # Personalization: fine-tuned model checkpoints (large binaries)
 models/
 
+# Secrets
+.env
+
 # OS / editor
 .DS_Store

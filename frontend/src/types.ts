@@ -50,3 +50,8 @@ export interface KeywordsResult {
   transcript: Transcript
   detections: KeywordDetection[]
 }
+
+export interface ReportResult {
+  report: string
+  disclaimer: string
+}

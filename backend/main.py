@@ -10,6 +10,24 @@ from pathlib import Path
 # instead of duplicating it.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+
+def _load_dotenv(path: Path) -> None:
+    """Minimal .env loader (no extra dependency): sets KEY=VALUE pairs from the
+    repo-root .env into the environment without overriding existing variables.
+    Used so FIREWORKS_API_KEY can live in .env for the clinical report endpoint.
+    """
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+_load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
@@ -345,3 +363,129 @@ def keywords_endpoint(
     finally:
         for path in temp_paths:
             path.unlink(missing_ok=True)
+
+
+# --- Clinical report (Gemma via Fireworks AI) ------------------------------
+#
+# A new, self-contained feature: it does NOT touch the audio pipeline. Given a
+# hearing profile (and optionally enhancement metrics), it asks Gemma to draft a
+# Spanish clinical report — always a draft the audiologist must validate and sign.
+
+FIREWORKS_BASE_URL = "https://api.fireworks.ai/inference/v1"
+# Gemma 4 by default (as requested); override with FIREWORKS_MODEL if that model is
+# not deployed on your Fireworks account (any OpenAI-compatible chat model works).
+FIREWORKS_MODEL = os.environ.get(
+    "FIREWORKS_MODEL", "accounts/fireworks/models/gemma-4-26b-a4b-it"
+)
+CLINICAL_DISCLAIMER = (
+    "Este reporte es un borrador generado automáticamente. "
+    "El audiólogo debe validar y firmar antes de su uso clínico."
+)
+
+
+class ReportBand(BaseModel):
+    frequency_hz: int
+    threshold_db: float
+    gain_db: float
+    severity: str
+
+
+class ReportEar(BaseModel):
+    ear: str
+    bands: list[ReportBand]
+
+
+class EnhancementMetrics(BaseModel):
+    stoi: float | None = None
+    pesq: float | None = None
+
+
+class ReportRequest(BaseModel):
+    patient_id: str = "unknown"
+    right: ReportEar
+    left: ReportEar
+    metrics: EnhancementMetrics | None = None
+
+
+class ReportResponse(BaseModel):
+    report: str
+    disclaimer: str
+
+
+def _ear_summary(ear: ReportEar) -> str:
+    return "; ".join(
+        f"{band.frequency_hz} Hz: {band.threshold_db:.0f} dB HL ({band.severity})" for band in ear.bands
+    )
+
+
+def _build_report_messages(request: ReportRequest) -> list[dict]:
+    system = (
+        "Eres un asistente de audiología clínica. Generas reportes profesionales pero "
+        "accesibles, en español, basados en datos audiométricos. NUNCA haces diagnósticos "
+        "autónomos; el reporte es un borrador para que el audiólogo valide y firme. Siempre "
+        f'incluyes la frase "{CLINICAL_DISCLAIMER}"'
+    )
+    parts = [
+        f"Paciente: {request.patient_id}.",
+        f"Umbrales del oído derecho: {_ear_summary(request.right)}.",
+        f"Umbrales del oído izquierdo: {_ear_summary(request.left)}.",
+    ]
+    if request.metrics and (request.metrics.stoi is not None or request.metrics.pesq is not None):
+        measured = []
+        if request.metrics.stoi is not None:
+            measured.append(f"STOI {request.metrics.stoi:.3f}")
+        if request.metrics.pesq is not None:
+            measured.append(f"PESQ {request.metrics.pesq:.2f}")
+        parts.append(
+            "Resultados del realce de voz (mejora de inteligibilidad/calidad): "
+            + ", ".join(measured)
+            + ". Menciona brevemente esta mejora."
+        )
+    parts.append(
+        "Redacta un reporte de 200-300 palabras con: (1) resumen del perfil auditivo, "
+        "(2) interpretación clínica básica, y (3) recomendaciones generales. Incluye la "
+        "severidad por banda cuando sea relevante. Escribe en texto plano, sin formato "
+        "Markdown (sin asteriscos, almohadillas ni viñetas con símbolos)."
+    )
+    return [
+        {"role": "system", "content": system},
+        {"role": "user", "content": "\n".join(parts)},
+    ]
+
+
+def _strip_disclaimer(text: str) -> str:
+    """Remove a trailing copy of the disclaimer so the frontend renders it once
+    (in italics). The model is asked to include it; we return it separately."""
+    marker = "Este reporte es un borrador generado automáticamente"
+    index = text.find(marker)
+    return text[:index].rstrip() if index != -1 else text.strip()
+
+
+@app.post("/report", response_model=ReportResponse)
+def report(request: ReportRequest) -> ReportResponse:
+    """Generate a Spanish clinical report draft with Gemma (via Fireworks AI)."""
+    api_key = os.environ.get("FIREWORKS_API_KEY")
+    if not api_key:
+        raise HTTPException(
+            503,
+            "FIREWORKS_API_KEY is not configured. Set it in the environment or in a .env "
+            "file at the repo root to enable clinical report generation.",
+        )
+
+    from openai import OpenAI  # OpenAI-compatible client pointed at Fireworks
+
+    client = OpenAI(api_key=api_key, base_url=FIREWORKS_BASE_URL)
+    try:
+        completion = client.chat.completions.create(
+            model=FIREWORKS_MODEL,
+            messages=_build_report_messages(request),
+            temperature=0.4,
+            max_tokens=1200,
+        )
+    except Exception as exc:
+        raise HTTPException(502, f"Report generation failed (Fireworks AI): {exc}")
+
+    body = (completion.choices[0].message.content or "").strip()
+    if not body:
+        raise HTTPException(502, "Fireworks AI returned an empty report.")
+    return ReportResponse(report=_strip_disclaimer(body), disclaimer=CLINICAL_DISCLAIMER)

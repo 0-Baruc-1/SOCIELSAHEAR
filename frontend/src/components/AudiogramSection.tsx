@@ -6,6 +6,7 @@ import { postAudiogram } from '../api/client'
 import { AUDIOGRAM_PRESETS } from '../data/presets'
 import type { AudiogramRequest, HearingProfile } from '../types'
 import { AudiogramChart, ChartLegend } from './AudiogramChart'
+import { ClinicalReport } from './ClinicalReport'
 import { ErrorBanner } from './ErrorBanner'
 import { FileInput } from './FileInput'
 import { PhotoAudiogramInput } from './PhotoAudiogramInput'
@@ -128,6 +129,8 @@ export function AudiogramSection({ onAudiogramChange }: Props) {
           <ChartLegend />
         </div>
       )}
+
+      <ClinicalReport profile={profile} />
     </div>
   )
 }
