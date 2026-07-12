@@ -53,9 +53,14 @@ app = FastAPI(title="SOCIELSA Hear API")
 
 app.add_middleware(
     CORSMiddleware,
-    # Allow the Vite dev server on any localhost port (Vite picks 5173, 5174, ...
-    # depending on what is free), so the frontend works regardless of its port.
-    allow_origin_regex=r"http://(localhost|127\.0\.0\.1):\d+",
+    # Production frontend on Vercel.
+    allow_origins=["https://socielsa-hear.vercel.app"],
+    # Regex covers:
+    #  - the Vite dev server on any localhost port (Vite picks 5173, 5174, ...
+    #    depending on what is free), so the frontend works regardless of its port;
+    #  - any *.vercel.app origin (preview/branch deployments). CORSMiddleware does
+    #    not accept wildcards in allow_origins, so the wildcard goes here.
+    allow_origin_regex=r"http://(localhost|127\.0\.0\.1):\d+|https://[A-Za-z0-9-]+\.vercel\.app",
     allow_methods=["*"],
     allow_headers=["*"],
 )
