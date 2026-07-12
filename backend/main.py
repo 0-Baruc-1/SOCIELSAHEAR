@@ -336,6 +336,7 @@ def keywords_endpoint(
     file: UploadFile = File(...),
     keywords: str = Form(..., description="JSON array or comma-separated keywords."),
     enhance_first: bool = Form(False),
+    language: str = Form("en", description="Whisper language code (e.g. 'en', 'es')."),
 ) -> KeywordsResponse:
     """Layer 3: spot text-defined keywords and return detections + transcript."""
     keyword_list = _parse_keywords(keywords)
@@ -343,7 +344,7 @@ def keywords_endpoint(
     temp_paths = [input_path]
     try:
         audio_path = _prepare_audio_path(input_path, enhance_first, temp_paths)
-        transcript = transcribe(audio_path)
+        transcript = transcribe(audio_path, language=language)
         detections = spot_keywords_in_transcript(transcript, keyword_list)
         return KeywordsResponse(
             transcript=TranscriptResponse.from_transcript(transcript),

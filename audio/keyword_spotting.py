@@ -39,7 +39,7 @@ logger = logging.getLogger(__name__)
 # Whisper always operates at 16 kHz mono.
 ASR_SAMPLE_RATE = 16000
 DEFAULT_MODEL_NAME = "small"  # multilingual "small" (works in Spanish)
-DEFAULT_LANGUAGE = "es"
+DEFAULT_LANGUAGE = "en"
 
 
 # --- Data model ------------------------------------------------------------
